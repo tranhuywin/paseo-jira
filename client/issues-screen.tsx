@@ -1,4 +1,4 @@
-import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
+import { type PluginClientContext, type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
 import { FlatList, Icon, TextInput } from "@getpaseo/plugin/client/react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -24,6 +24,7 @@ type StatusFilter = StatusCategory | "all";
 
 interface IssuesScreenProps extends PluginScreenProps {
   openSettings(): void;
+  composers: PluginClientContext["composers"];
 }
 
 function sortByStatusCategory(issues: JiraIssue[]): JiraIssue[] {
@@ -47,9 +48,9 @@ function useDebouncedValue(value: string): string {
   return debouncedValue;
 }
 
-export function IssuesScreen({ theme, layout, navigation, openSettings }: IssuesScreenProps) {
+export function IssuesScreen({ theme, layout, navigation, openSettings, composers }: IssuesScreenProps) {
   const searchIssues = useRpc(searchIssuesRpc);
-  const starter = useStartTicketWorkspace({ navigation });
+  const starter = useStartTicketWorkspace({ navigation, composers });
   const [scope, setScope] = useState<IssueScope>("mine");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");

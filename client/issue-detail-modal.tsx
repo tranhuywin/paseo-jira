@@ -122,7 +122,7 @@ function IssueDetail({ theme, issue, starter, onClose }: IssueDetailModalProps &
         <SettingsInput label="Base ref" initialValue={draft.baseRef} onChangeText={(baseRef) => updateDraft({ baseRef })} />
         <SettingsSwitch
           label="Start agent"
-          hint={renderAgentPrompt({ template: starter.agentPromptTemplate, key: issue.key })}
+          hint={renderAgentPrompt({ template: starter.agentPromptTemplate, key: issue.key, url: issue.url })}
           value={draft.shouldStartAgent}
           onValueChange={(shouldStartAgent) => updateDraft({ shouldStartAgent })}
         />

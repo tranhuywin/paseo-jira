@@ -48,6 +48,6 @@ export function suggestWorktreeNames({
   };
 }
 
-export function renderAgentPrompt({ template, key }: { template: string; key: string }): string {
-  return template.replaceAll("{key}", key.toUpperCase());
+export function renderAgentPrompt({ template, key, url }: { template: string; key: string; url: string }): string {
+  return template.replaceAll("{key}", key.toUpperCase()).replaceAll("{url}", url);
 }

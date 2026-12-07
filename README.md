@@ -52,7 +52,7 @@ Open Settings → Plugins → Jira, fill in the fields below, press **Save**, th
 | Agent provider | `claude/claude-opus-5-5` | `provider/model` used when *Start agent* is on |
 | Agent thinking | `high` | Thinking level for that agent. Empty uses the model default |
 | Agent mode | `auto` | Permission mode for that agent. Empty uses the provider default |
-| Agent prompt | `Work on Jira ticket {key}.` | First prompt; `{key}` becomes the ticket key |
+| Agent prompt | `Work on Jira ticket {key}.` | Prefilled in the agent chat on Start, not sent; `{key}` becomes the ticket key, `{url}` its Jira link |
 
 ## Naming
 

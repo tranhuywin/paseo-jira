@@ -1,9 +1,9 @@
-import { type PluginScreenProps, usePaseo, useSettings } from "@getpaseo/plugin/client";
+import { type PluginClientContext, type PluginScreenProps, usePaseo, useSettings } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import type { JiraIssue } from "../shared/jira";
-import { suggestWorktreeNames, type WorktreeNameSuggestion } from "../shared/naming";
+import { renderAgentPrompt, suggestWorktreeNames, type WorktreeNameSuggestion } from "../shared/naming";
 import { type JiraSettings, jiraSettings } from "../shared/settings";
 
 type PaseoApi = ReturnType<typeof usePaseo>;
@@ -121,7 +121,11 @@ async function createTicketWorkspace({ paseo, draft }: CreateTicketWorkspacePara
   return { workspace, agent };
 }
 
-export function useStartTicketWorkspace({ navigation }: Pick<PluginScreenProps, "navigation">) {
+interface StartTicketWorkspaceParams extends Pick<PluginScreenProps, "navigation"> {
+  composers: PluginClientContext["composers"];
+}
+
+export function useStartTicketWorkspace({ navigation, composers }: StartTicketWorkspaceParams) {
   const paseo = usePaseo();
   const settings = useSettings(jiraSettings);
   const projects = useQuery({ queryKey: ["git-projects"], queryFn: () => fetchGitProjects(paseo) });
@@ -136,10 +140,27 @@ export function useStartTicketWorkspace({ navigation }: Pick<PluginScreenProps, 
       if (!resolvedDraft) throw new Error("No git project to branch from.");
       return createTicketWorkspace({ paseo, draft: resolvedDraft });
     },
-    onSuccess: ({ workspace, agent }) => {
+    onSuccess: ({ workspace, agent }, { issue }) => {
       toast.show(`Created ${workspace.name}`, { variant: "success" });
-      if (agent) navigation?.openAgent({ agentId: agent.id });
-      else navigation?.openWorkspace({ workspaceId: workspace.id });
+      if (!agent) {
+        navigation?.openWorkspace({ workspaceId: workspace.id });
+        return;
+      }
+      navigation?.openAgent({ agentId: agent.id });
+      const [composer] = composers({ agentId: agent.id });
+      if (!composer) {
+        console.warn(`[paseo-jira] No composer for agent ${agent.id}; prompt not prefilled`);
+        return;
+      }
+      const prompt = renderAgentPrompt({
+        template: settingsValues?.agentPromptTemplate ?? "",
+        key: issue.key,
+        url: issue.url,
+      });
+      composer.setPrompt(prompt);
+      composer
+        .focus({ selection: { start: prompt.length, end: prompt.length } })
+        .catch((error: unknown) => console.warn("[paseo-jira] Composer focus failed", error));
     },
     onError: (error) => toast.error(error.message),
   });

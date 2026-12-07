@@ -14,4 +14,4 @@ Open Settings → Plugins → Jira and enter your Atlassian site URL, email and 
 
 ## Data flow and limits
 
-Jira requests go from the daemon to your Jira site only, through the Jira Cloud REST API v3. Start opens an agent chat without sending anything, so nothing reaches the agent provider until you send a message. With a Naming prompt set, the prompt and the ticket key, type and summary go to the naming model. Each query returns the 50 most recently updated tickets. Jira Server and Data Center are not supported.
+Jira requests go from the daemon to your Jira site only, through the Jira Cloud REST API v3. Start opens an agent chat with the Agent prompt setting prefilled but not sent, so nothing reaches the agent provider until you send a message. With a Naming prompt set, the prompt and the ticket key, type and summary go to the naming model. Each query returns the 50 most recently updated tickets. Jira Server and Data Center are not supported.

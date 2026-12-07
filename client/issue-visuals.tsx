@@ -15,7 +15,7 @@ const ISSUE_TYPE_ICONS: Record<string, string> = {
   epic: "Zap",
 };
 
-const STATUS_CATEGORY_ICONS: Record<StatusCategory, string> = {
+export const STATUS_CATEGORY_ICONS: Record<StatusCategory, string> = {
   new: "Circle",
   indeterminate: "CircleDot",
   done: "CircleCheck",

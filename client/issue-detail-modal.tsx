@@ -4,13 +4,15 @@ import { ExternalLink, SettingsCard, SettingsInput, SettingsSelect, SettingsSwit
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { JiraIssue } from "../shared/jira";
+import type { EstimateEntry, EstimateGapRank, JiraIssue } from "../shared/jira";
 import { renderAgentPrompt } from "../shared/naming";
 import { formatRelativeTime } from "../shared/relative-time";
-import { AssigneeAvatar, IssueTypeIcon, StatusBadge } from "./issue-visuals";
+import { AssigneeAvatar, EstimateSummary, IssueTypeIcon, StatusBadge } from "./issue-visuals";
 import type { TicketWorkspaceStarter, WorktreeDraft } from "./start-workspace";
 
 type AgentModel = TicketWorkspaceStarter["agentModels"][number];
+
+const GAP_RANK_ORDER: EstimateGapRank[] = ["Blocker", "High", "Medium", "Low"];
 
 /** Keeps the chosen thinking level when the model offers it, else falls back to the model default. */
 function pickThinking(model: AgentModel | undefined, preferred: string): string {
@@ -22,14 +24,26 @@ interface IssueDetailModalProps {
   theme: PluginTheme;
   issue: JiraIssue | null;
   starter: TicketWorkspaceStarter;
+  estimate: EstimateEntry | undefined;
+  onEstimate(key: string): void;
   onClose(): void;
 }
 
-export function IssueDetailModal({ theme, issue, starter, onClose }: IssueDetailModalProps) {
+export function IssueDetailModal({ theme, issue, starter, estimate, onEstimate, onClose }: IssueDetailModalProps) {
   return (
     <Modal title={issue?.key ?? "Issue"} open={Boolean(issue)} onOpenChange={(open) => !open && onClose()}>
       <Modal.Content>
-        {issue ? <IssueDetail key={issue.key} theme={theme} issue={issue} starter={starter} onClose={onClose} /> : null}
+        {issue ? (
+          <IssueDetail
+            key={issue.key}
+            theme={theme}
+            issue={issue}
+            starter={starter}
+            estimate={estimate}
+            onEstimate={onEstimate}
+            onClose={onClose}
+          />
+        ) : null}
       </Modal.Content>
     </Modal>
   );
@@ -44,7 +58,54 @@ function MetaRow({ theme, label, children }: { theme: PluginTheme; label: string
   );
 }
 
-function IssueDetail({ theme, issue, starter, onClose }: IssueDetailModalProps & { issue: JiraIssue }) {
+interface EstimateSectionProps {
+  theme: PluginTheme;
+  entry: EstimateEntry | undefined;
+  onEstimate(): void;
+}
+
+function EstimateSection({ theme, entry, onEstimate }: EstimateSectionProps) {
+  const mutedText = { color: theme.colors.foregroundMuted, fontSize: 12 };
+  if (entry?.status === "running") return <Text style={mutedText}>Estimating… usually under a minute.</Text>;
+  const estimateButton = (
+    <Pressable accessibilityRole="button" onPress={onEstimate} style={{ alignSelf: "flex-start" }}>
+      <Text style={{ color: theme.colors.accent, fontSize: 13, fontWeight: "600" }}>{entry ? "Re-estimate" : "Estimate"}</Text>
+    </Pressable>
+  );
+  if (entry?.status !== "done") {
+    return (
+      <View style={{ gap: 6 }}>
+        {entry?.status === "failed" ? (
+          <Text style={{ color: theme.colors.statusDanger, fontSize: 12 }}>{entry.error}</Text>
+        ) : (
+          <Text style={mutedText}>A read-only agent maps the change in the default project and lists the open questions.</Text>
+        )}
+        {estimateButton}
+      </View>
+    );
+  }
+  const { estimate } = entry;
+  const sortedGaps = [...estimate.gaps].sort((a, b) => GAP_RANK_ORDER.indexOf(a.rank) - GAP_RANK_ORDER.indexOf(b.rank));
+  return (
+    <View style={{ gap: 8 }}>
+      <EstimateSummary theme={theme} estimate={estimate} />
+      {sortedGaps.map((gap) => (
+        <Text key={gap.question} style={{ color: theme.colors.foreground, fontSize: 13 }}>
+          <Text style={{ fontWeight: "600" }}>{gap.rank}</Text> · {gap.question}
+        </Text>
+      ))}
+      {estimate.outOfRepo.map((item) => (
+        <Text key={item} style={mutedText}>
+          Outside this repo · {item}
+        </Text>
+      ))}
+      <Text style={mutedText}>{estimate.files.join("\n")}</Text>
+      {estimateButton}
+    </View>
+  );
+}
+
+function IssueDetail({ theme, issue, starter, estimate, onEstimate, onClose }: IssueDetailModalProps & { issue: JiraIssue }) {
   const [draftOverrides, setDraftOverrides] = useState<Partial<WorktreeDraft>>({});
   const agentNames = useQuery({ ...starter.buildNamesQuery(issue), enabled: starter.isAgentNamingEnabled });
   const defaultDraft = starter.buildDefaultDraft(issue, agentNames.data);
@@ -100,6 +161,11 @@ function IssueDetail({ theme, issue, starter, onClose }: IssueDetailModalProps &
           <Text style={valueText}>{formatRelativeTime({ isoDate: issue.updatedAt, nowMs: Date.now() })}</Text>
         </MetaRow>
       </View>
+
+      <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, fontWeight: "600", letterSpacing: 0.5 }}>
+        ESTIMATE
+      </Text>
+      <EstimateSection theme={theme} entry={estimate} onEstimate={() => onEstimate(issue.key)} />
 
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, fontWeight: "600", letterSpacing: 0.5 }}>
         WORKTREE

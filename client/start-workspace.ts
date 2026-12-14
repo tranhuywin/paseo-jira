@@ -3,7 +3,7 @@ import { useToast } from "@getpaseo/plugin/client/react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import type { JiraIssue } from "../shared/jira";
-import { renderAgentPrompt, suggestWorktreeNames, type WorktreeNameSuggestion } from "../shared/naming";
+import { renderAgentPrompt, stripJsonFence, suggestWorktreeNames, type WorktreeNameSuggestion } from "../shared/naming";
 import { type JiraSettings, jiraSettings } from "../shared/settings";
 
 type PaseoApi = ReturnType<typeof usePaseo>;
@@ -64,11 +64,6 @@ interface CreateTicketWorkspaceParams {
 async function fetchGitProjects(paseo: PaseoApi) {
   const { projects } = await paseo.projects.list();
   return projects.filter((project) => project.projectKind === "git");
-}
-
-/** The agent wraps its JSON reply in a ```json fence. */
-function stripJsonFence(text: string): string {
-  return text.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1] ?? text;
 }
 
 function suggestRuleNames(issue: JiraIssue, values: JiraSettings): WorktreeNameSuggestion {
@@ -219,6 +214,7 @@ export function useStartTicketWorkspace({ navigation, composers }: StartTicketWo
 
   return {
     projects: projectList,
+    defaultProjectPath: defaultProject?.projectRootPath ?? null,
     agentPromptTemplate: settingsValues?.agentPromptTemplate ?? "",
     isAgentNamingEnabled,
     agentModels: agentModels.data?.models ?? [],

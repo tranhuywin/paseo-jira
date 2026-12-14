@@ -21,6 +21,7 @@ export const jiraSettings = defineSettings({
     agentThinking: z.string().default("high"),
     agentMode: z.string().default("auto"),
     agentPromptTemplate: z.string().default("Work on Jira ticket {key}."),
+    estimateProvider: z.string().default("claude/claude-sonnet-5-5"),
   }),
 });
 

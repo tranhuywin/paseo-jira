@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/react-native";
 import { Image, Text, View } from "react-native";
-import type { StatusCategory } from "../shared/jira";
+import type { StatusCategory, TicketEstimate } from "../shared/jira";
 
 const AVATAR_SIZE_PX = 20;
 
@@ -74,6 +74,36 @@ export function AssigneeAvatar({ theme, name, avatarUrl }: { theme: PluginTheme;
   return (
     <View style={[size, { alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surface2 }]}>
       <Text style={{ color: theme.colors.foreground, fontSize: 10 }}>{name.charAt(0)}</Text>
+    </View>
+  );
+}
+
+function pluralize({ count, noun }: { count: number; noun: string }): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+export function EstimateSummary({ theme, estimate }: { theme: PluginTheme; estimate: TicketEstimate }) {
+  const blockerCount = estimate.gaps.filter((gap) => gap.rank === "Blocker").length;
+  const highCount = estimate.gaps.filter((gap) => gap.rank === "High").length;
+  const details = [
+    pluralize({ count: estimate.files.length, noun: "file" }),
+    blockerCount ? pluralize({ count: blockerCount, noun: "blocker" }) : null,
+    highCount ? `${highCount} high` : null,
+    estimate.outOfRepo.length ? `+${estimate.outOfRepo.length} outside repo` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={{ color: theme.colors.foreground, fontSize: 12, fontWeight: "600" }} numberOfLines={1}>
+        {estimate.sizeRange.minLines}–{estimate.sizeRange.maxLines} lines
+      </Text>
+      <Text
+        style={{ color: blockerCount ? theme.colors.statusDanger : theme.colors.foregroundMuted, fontSize: 11 }}
+        numberOfLines={1}
+      >
+        {details}
+      </Text>
     </View>
   );
 }

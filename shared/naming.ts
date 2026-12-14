@@ -48,6 +48,11 @@ export function suggestWorktreeNames({
   };
 }
 
+/** The agent wraps its JSON reply in a ```json fence. */
+export function stripJsonFence(text: string): string {
+  return text.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1] ?? text;
+}
+
 export function renderAgentPrompt({ template, key, url }: { template: string; key: string; url: string }): string {
   return template.replaceAll("{key}", key.toUpperCase()).replaceAll("{url}", url);
 }

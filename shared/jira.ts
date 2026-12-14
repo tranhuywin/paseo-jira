@@ -76,6 +76,41 @@ export const transitionIssueRpc = defineRpc({
   output: z.object({}),
 });
 
+export const estimateGapRankSchema = z.enum(["Blocker", "High", "Medium", "Low"]);
+
+export type EstimateGapRank = z.output<typeof estimateGapRankSchema>;
+
+export const ticketEstimateSchema = z.object({
+  flow: z.string(),
+  files: z.array(z.string()),
+  seams: z.array(z.string()),
+  outOfRepo: z.array(z.string()),
+  gaps: z.array(z.object({ rank: estimateGapRankSchema, question: z.string() })),
+  sizeRange: z.object({ minLines: z.number(), maxLines: z.number() }),
+});
+
+export type TicketEstimate = z.output<typeof ticketEstimateSchema>;
+
+export const estimateEntrySchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("running") }),
+  z.object({ status: z.literal("done"), estimate: ticketEstimateSchema }),
+  z.object({ status: z.literal("failed"), error: z.string() }),
+]);
+
+export type EstimateEntry = z.output<typeof estimateEntrySchema>;
+
+export const startEstimateRpc = defineRpc({
+  name: "jira.start-estimate",
+  input: z.object({ key: issueKeySchema, cwd: z.string().min(1) }),
+  output: z.object({}),
+});
+
+export const listEstimatesRpc = defineRpc({
+  name: "jira.list-estimates",
+  input: z.object({}),
+  output: z.object({ estimatesByKey: z.record(z.string(), estimateEntrySchema) }),
+});
+
 export const testConnectionRpc = defineRpc({
   name: "jira.test-connection",
   input: z.object({}),

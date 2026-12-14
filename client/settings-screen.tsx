@@ -49,6 +49,11 @@ const WORKTREE_FIELDS: SettingsField[] = [
   { field: "agentThinking", label: "Agent thinking", hint: "low, medium, high, xhigh or max. Empty uses the model default." },
   { field: "agentMode", label: "Agent mode", hint: "plan, default, acceptEdits, auto or bypassPermissions. Empty uses the provider default." },
   { field: "agentPromptTemplate", label: "Agent prompt", hint: "Prefilled in the agent chat on Start, not sent. {key} becomes the ticket key, {url} its Jira link." },
+  {
+    field: "estimateProvider",
+    label: "Estimate model",
+    hint: "provider/model for Estimate. It runs in plan mode, so the provider must offer a read-only plan mode.",
+  },
 ];
 
 export function JiraSettingsScreen({ theme }: PluginSurfaceProps) {

@@ -13,6 +13,7 @@ A [Paseo](https://paseo.sh) plugin that lists your Jira Cloud tickets and create
 - **Status filter chips** with counts (In progress, To do, Done), grouped by Jira status category, so custom workflow names still get the right colour.
 - **Start →** on every row creates a workspace in one click using the suggested names and opens an empty agent chat in it.
 - **Ticket detail**: open a ticket to review its metadata, edit the branch, worktree name, title, base ref and project, pick the agent's model, thinking level and mode, and turn off *Start agent* to only create the workspace.
+- **Estimate** on every row: a read-only agent maps the change in the default project and shows a size range in changed lines, the files it expects to touch, and the count of Blocker and High open questions. The ticket detail lists every open question by rank, the work outside the repo and the files. It runs only when pressed, takes about a minute, and keeps results until the plugin restarts.
 - **Command Center**: `Jira: worktree from ticket` opens the screen from ⌘K.
 - **Ticket status button**: a workspace whose branch (or title) contains a key such as `ABC-123` gets a header button. It lists the transitions Jira allows from the current status and moves the ticket in one click, with an *Open in Jira* link to the ticket.
 
@@ -53,6 +54,7 @@ Open Settings → Plugins → Jira, fill in the fields below, press **Save**, th
 | Agent thinking | `high` | Thinking level for that agent. Empty uses the model default |
 | Agent mode | `auto` | Permission mode for that agent. Empty uses the provider default |
 | Agent prompt | `Work on Jira ticket {key}.` | Prefilled in the agent chat on Start, not sent; `{key}` becomes the ticket key, `{url}` its Jira link |
+| Estimate model | `claude/claude-sonnet-5-5` | `provider/model` for **Estimate**. It runs in plan mode, so the provider must offer a read-only plan mode |
 
 ## Naming
 
@@ -73,6 +75,7 @@ With a *Naming prompt* set, a short-lived agent on the naming model writes the t
 - The API token is stored as plain JSON in the plugin settings under the daemon's Paseo home (`~/.paseo`). Anyone with access to that machine account can read it.
 - Jira requests run in the daemon process and go only to the configured Jira site, through the Jira Cloud REST API v3.
 - **Start** opens an agent chat without sending anything; nothing reaches the agent provider until you send a message.
+- **Estimate** sends the ticket key, type, summary, parent summary and description to the estimate model, which reads the default project's code in plan mode.
 - With a *Naming prompt* set, the prompt and the ticket key, type and summary go to the naming model when you open a ticket or press **Start →**.
 
 ## Limits

@@ -1,17 +1,26 @@
 import { type PluginClientContext, type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
-import { FlatList, Icon, TextInput } from "@getpaseo/plugin/client/react-native";
-import { useQuery } from "@tanstack/react-query";
+import { FlatList, Icon, TextInput, useToast } from "@getpaseo/plugin/client/react-native";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { type IssueScope, type JiraIssue, type StatusCategory, searchIssuesRpc } from "../shared/jira";
+import {
+  type EstimateEntry,
+  type IssueScope,
+  type JiraIssue,
+  listEstimatesRpc,
+  type StatusCategory,
+  searchIssuesRpc,
+  startEstimateRpc,
+} from "../shared/jira";
 import { formatRelativeTime } from "../shared/relative-time";
 import { IssueDetailModal } from "./issue-detail-modal";
-import { AssigneeAvatar, IssueTypeIcon, STATUS_CATEGORY_LABELS, StatusBadge } from "./issue-visuals";
+import { AssigneeAvatar, EstimateSummary, IssueTypeIcon, STATUS_CATEGORY_LABELS, StatusBadge } from "./issue-visuals";
 import { useStartTicketWorkspace } from "./start-workspace";
 
 const SEARCH_DEBOUNCE_MS = 400;
+const ESTIMATE_POLL_MS = 3000;
 
-const COLUMN_WIDTHS = { key: 120, assignee: 160, status: 170, updated: 110, action: 84 };
+const COLUMN_WIDTHS = { key: 120, assignee: 160, status: 170, updated: 110, estimate: 150, action: 84 };
 
 const SCOPE_TABS: { scope: IssueScope; label: string }[] = [
   { scope: "mine", label: "Assigned to me" },
@@ -48,9 +57,35 @@ function useDebouncedValue(value: string): string {
   return debouncedValue;
 }
 
+function hasRunningEstimate(estimatesByKey: Record<string, EstimateEntry> | undefined): boolean {
+  return Object.values(estimatesByKey ?? {}).some((entry) => entry.status === "running");
+}
+
+function useTicketEstimates(defaultProjectPath: string | null) {
+  const listEstimates = useRpc(listEstimatesRpc);
+  const startEstimate = useRpc(startEstimateRpc);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const estimates = useQuery({
+    queryKey: ["estimates"],
+    queryFn: () => listEstimates({}),
+    refetchInterval: (query) => (hasRunningEstimate(query.state.data?.estimatesByKey) ? ESTIMATE_POLL_MS : false),
+  });
+  const estimateMutation = useMutation({
+    mutationFn: async (key: string) => {
+      if (!defaultProjectPath) throw new Error("No git project to estimate in.");
+      await startEstimate({ key, cwd: defaultProjectPath });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["estimates"] }),
+    onError: (error) => toast.error(error.message),
+  });
+  return { estimatesByKey: estimates.data?.estimatesByKey ?? {}, startEstimate: estimateMutation.mutate };
+}
+
 export function IssuesScreen({ theme, layout, navigation, openSettings, composers }: IssuesScreenProps) {
   const searchIssues = useRpc(searchIssuesRpc);
   const starter = useStartTicketWorkspace({ navigation, composers });
+  const estimates = useTicketEstimates(starter.defaultProjectPath);
   const [scope, setScope] = useState<IssueScope>("mine");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
@@ -126,6 +161,7 @@ export function IssuesScreen({ theme, layout, navigation, openSettings, composer
       mutedText: { color: theme.colors.foregroundMuted, fontSize: 12 },
       statusCell: { width: layout.compact ? undefined : COLUMN_WIDTHS.status },
       updatedCell: { width: COLUMN_WIDTHS.updated },
+      estimateCell: { width: COLUMN_WIDTHS.estimate },
       actionCell: { width: COLUMN_WIDTHS.action, alignItems: "flex-end" as const },
       startButton: {
         paddingVertical: 5,
@@ -181,6 +217,22 @@ export function IssuesScreen({ theme, layout, navigation, openSettings, composer
     );
   }
 
+  function renderEstimateCell(issue: JiraIssue) {
+    const entry = estimates.estimatesByKey[issue.key];
+    if (entry?.status === "running") return <Text style={styles.mutedText}>Estimating…</Text>;
+    if (entry?.status === "done") return <EstimateSummary theme={theme} estimate={entry.estimate} />;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Estimate ${issue.key}`}
+        onPress={() => estimates.startEstimate(issue.key)}
+        style={({ pressed }) => [styles.startButton, { alignSelf: "flex-start" }, pressed && { backgroundColor: theme.colors.surface2 }]}
+      >
+        <Text style={styles.startText}>{entry?.status === "failed" ? "Retry estimate" : "Estimate"}</Text>
+      </Pressable>
+    );
+  }
+
   function renderIssue({ item }: { item: JiraIssue }) {
     return (
       <Pressable
@@ -223,6 +275,7 @@ export function IssuesScreen({ theme, layout, navigation, openSettings, composer
             {formatRelativeTime({ isoDate: item.updatedAt, nowMs })}
           </Text>
         ) : null}
+        {isWide ? <View style={styles.estimateCell}>{renderEstimateCell(item)}</View> : null}
         <View style={styles.actionCell}>{renderStartButton(item)}</View>
       </Pressable>
     );
@@ -236,6 +289,7 @@ export function IssuesScreen({ theme, layout, navigation, openSettings, composer
         {isWide ? <Text style={[styles.headerText, styles.assigneeCell]}>ASSIGNEE</Text> : null}
         <Text style={[styles.headerText, styles.statusCell]}>STATUS</Text>
         {isWide ? <Text style={[styles.headerText, styles.updatedCell]}>UPDATED</Text> : null}
+        {isWide ? <Text style={[styles.headerText, styles.estimateCell]}>ESTIMATE</Text> : null}
         <View style={styles.actionCell} />
       </View>
     );
@@ -308,7 +362,14 @@ export function IssuesScreen({ theme, layout, navigation, openSettings, composer
           ListEmptyComponent={renderEmptyList()}
         />
       </View>
-      <IssueDetailModal theme={theme} issue={selectedIssue} starter={starter} onClose={() => setSelectedIssue(null)} />
+      <IssueDetailModal
+        theme={theme}
+        issue={selectedIssue}
+        starter={starter}
+        estimate={selectedIssue ? estimates.estimatesByKey[selectedIssue.key] : undefined}
+        onEstimate={estimates.startEstimate}
+        onClose={() => setSelectedIssue(null)}
+      />
     </View>
   );
 }

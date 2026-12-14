@@ -22,6 +22,23 @@ interface JiraSearchResponse {
   }[];
 }
 
+interface JiraIssueBriefResponse {
+  fields: {
+    summary: string;
+    issuetype: { name: string };
+    parent?: { fields: { summary: string } };
+    description: string | null;
+  };
+}
+
+export interface IssueBrief {
+  key: string;
+  summary: string;
+  issueType: string;
+  parentSummary: string | null;
+  description: string;
+}
+
 interface JiraStatus {
   name: string;
   statusCategory: { key: string };
@@ -150,4 +167,19 @@ export async function transitionIssue({
     path: `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
     body: { transition: { id: transitionId } },
   });
+}
+
+/** API v2, because v3 returns the description as an Atlassian Document Format tree instead of text. */
+export async function fetchIssueBrief({ settings, key }: { settings: JiraSettings; key: string }): Promise<IssueBrief> {
+  const { fields } = await requestJira<JiraIssueBriefResponse>({
+    settings,
+    path: `/rest/api/2/issue/${encodeURIComponent(key)}?fields=summary,issuetype,parent,description`,
+  });
+  return {
+    key,
+    summary: fields.summary,
+    issueType: fields.issuetype.name,
+    parentSummary: fields.parent?.fields.summary ?? null,
+    description: fields.description ?? "",
+  };
 }

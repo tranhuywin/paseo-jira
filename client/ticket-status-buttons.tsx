@@ -19,8 +19,8 @@ function findWorkspaceIssueKey(workspace: Workspace): string | null {
   return findIssueKey(branchName) ?? findIssueKey(workspace.title ?? "") ?? findLeadingBranchIssueKey(branchName);
 }
 
-function formatLabel(issueKey: string, status: string): string {
-  return `${issueKey} · ${status}`;
+function showStatus(registration: PluginButtonRegistration, issueKey: string, status: string): void {
+  registration.update({ label: `${issueKey} · ${status}`, title: status });
 }
 
 /** Adds a header button that moves the workspace's Jira ticket through its workflow. */
@@ -43,7 +43,7 @@ export function addTicketStatusButtons(client: PluginClientContext): () => void 
       id: "ticket-status",
       workspaceId: workspace.id,
       button: {
-        title: `Update ${issueKey} status`,
+        title: issueKey,
         icon: "SquareKanban",
         label: issueKey,
         behavior: {
@@ -52,17 +52,17 @@ export function addTicketStatusButtons(client: PluginClientContext): () => void 
             <TicketStatusPopover
               {...props}
               issueKey={issueKey}
-              onMoved={(status) => registration.update({ label: formatLabel(issueKey, status) })}
+              onMoved={(status) => showStatus(registration, issueKey, status)}
             />
           ),
         },
       },
     });
     buttons.set(workspace.id, { issueKey, registration });
-    // On failure the label stays the bare key; the popover surfaces the error when opened.
+    // On failure the label and tooltip stay the bare key; the popover surfaces the error when opened.
     client
       .rpc(getIssueStatusRpc, { key: issueKey })
-      .then(({ status }) => registration.update({ label: formatLabel(issueKey, status) }))
+      .then(({ status }) => showStatus(registration, issueKey, status))
       .catch(() => undefined);
   };
 
